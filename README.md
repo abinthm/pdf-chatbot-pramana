@@ -116,12 +116,3 @@ Open **`http://localhost:5173`** in your browser, upload your favorite PDF, and 
 
 ---
 
-## 4. The Juniors' Code of Conduct (Read This or Else ⚠️)
-
-As my juniors inheriting this repository, I expect you to maintain its high engineering standards:
-* **Rule #1: Respect the Separation of Concerns.** Do not write SQL queries inside your router endpoints, and do not put API controllers inside the domain entities. Keep them in their respective layers!
-* **Rule #2: Write Clean Enums.** Use the type-safe Domain Enums (`enums.py`) whenever dealing with statuses or block types. Do not use raw, hardcoded string literals!
-* **Rule #3: Dynamic Lazy Imports.** If you add a new third-party cloud SDK, make sure to import it *locally* inside its initializer so that developers who run the app locally offline don't get boot-time `ModuleNotFoundError` crashes!
-
-
-
