@@ -7,9 +7,10 @@ import { ChatMessage as ChatMessageType } from '../types';
 interface ChatMessageProps {
   message: ChatMessageType;
   isDark: boolean;
+  onPageClick?: (pageNumber: number) => void;
 }
 
-export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isDark }) => {
+export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isDark, onPageClick }) => {
   const [expandedPages, setExpandedPages] = useState<Set<number>>(new Set());
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number>(1);
@@ -157,7 +158,10 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isDark }) => 
               {message.pageTexts.map((pageText) => (
                 <div key={pageText.pageNumber} className="border-b border-gray-200 dark:border-gray-700 last:border-b-0">
                   <button
-                    onClick={() => togglePageExpansion(pageText.pageNumber)}
+                    onClick={() => {
+                      togglePageExpansion(pageText.pageNumber);
+                      if (onPageClick) onPageClick(pageText.pageNumber);
+                    }}
                     className={`
                       w-full p-3 flex items-center justify-between text-left
                       hover:bg-opacity-50 transition-colors duration-150
@@ -211,22 +215,29 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isDark }) => 
                 Page images from the cited context
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {message.images!.map((src, idx) => (
-                  <button
-                    key={`${src}-${idx}`}
-                    type="button"
-                    onClick={() => openLightbox(idx)}
-                    className="block group focus:outline-none"
-                    title={`Open page image ${idx + 1}`}
-                  >
-                    <img
-                      src={src}
-                      alt={`Page ${idx + 1}`}
-                      className="w-full h-32 object-cover rounded-md border border-gray-200 dark:border-gray-700 group-hover:opacity-90"
-                      loading="lazy"
-                    />
-                  </button>
-                ))}
+                {message.images!.map((src, idx) => {
+                  const targetPage = message.pageNumbers && message.pageNumbers[idx] ? message.pageNumbers[idx] : idx + 1;
+                  return (
+                    <button
+                      key={`${src}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        if (onPageClick) {
+                          onPageClick(targetPage);
+                        }
+                      }}
+                      className="block group focus:outline-none"
+                      title={`Scroll to Page ${targetPage} in preview`}
+                    >
+                      <img
+                        src={src}
+                        alt={`Page ${targetPage}`}
+                        className="w-full h-32 object-cover rounded-md border border-gray-200 dark:border-gray-700 group-hover:opacity-90 transition-all duration-200 group-hover:scale-[1.02] group-hover:border-blue-500/50"
+                        loading="lazy"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

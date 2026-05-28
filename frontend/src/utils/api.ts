@@ -31,8 +31,10 @@ function toFrontEndPdf(raw: any): PDF {
     raw?.timestamp ||
     new Date().toISOString();
   const size = raw?.size || raw?.bytes || raw?.file_size;
+  const totalPages = raw?.total_pages || raw?.totalPages || raw?.processed_pages;
+  const status = raw?.status;
 
-  return { id, name, uploadDate, size } as PDF;
+  return { id, name, uploadDate, size, totalPages, status } as PDF;
 }
 
 function buildJsonHeaders(): Record<string, string> {
@@ -159,6 +161,86 @@ export const api = {
         throw new Error('Cannot connect to backend server. Please ensure your tunnel is running and CORS is enabled.');
       }
       throw error as Error;
+    }
+  },
+
+  askQuestionStream: async (
+    question: string,
+    pdfId: string,
+    geminiModel?: string,
+    matchCount?: number,
+    onToken?: (token: string) => void,
+    onMetadata?: (metadata: any) => void
+  ): Promise<void> => {
+    try {
+      const normalizedModel = geminiModel && !geminiModel.startsWith('models/')
+        ? `models/${geminiModel}`
+        : geminiModel;
+
+      const response = await fetch(joinUrl(API_BASE_URL, '/ask/stream/'), {
+        method: 'POST',
+        headers: buildJsonHeaders(),
+        body: JSON.stringify({
+          question,
+          pdf_id: pdfId,
+          gemini_model: normalizedModel,
+          match_count: matchCount,
+        }),
+      });
+
+      if (!response.ok) {
+        let details = '';
+        try {
+          const errText = await response.text();
+          details = errText.slice(0, 300);
+        } catch {}
+        throw new Error(`Failed to get stream (${response.status}): ${response.statusText}${details ? ` - ${details}` : ''}`);
+      }
+
+      if (!response.body) {
+        throw new Error('Readable stream is not supported by your browser or backend.');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        
+        // Save the last element back to buffer (it might be incomplete)
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data:')) continue;
+
+          try {
+            const dataStr = trimmed.substring(5).trim();
+            if (!dataStr) continue;
+            const parsed = JSON.parse(dataStr);
+            
+            if (parsed.type === 'metadata') {
+              if (onMetadata) onMetadata(parsed);
+            } else if (parsed.type === 'content') {
+              if (onToken) onToken(parsed.text);
+            } else if (parsed.type === 'error') {
+              throw new Error(parsed.detail || 'Error during stream generation');
+            }
+          } catch (e) {
+            console.error('Error parsing streaming data line:', trimmed, e);
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Cannot connect to backend server. Please ensure your backend is running.');
+      }
+      throw error;
     }
   },
 };

@@ -1,0 +1,85 @@
+# Projects Root GitIgnore
+
+# --- Environments & Secrets ---
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.venv/
+venv/
+env/
+ENV/
+*.env
+
+# Google Cloud / Service Account Credentials Keys
+*creds*.json
+*credentials*.json
+*key*.json
+gcp-*.json
+google-*.json
+credential*.json
+*.credentials.json
+
+# --- Local Storage & Temp Data ---
+**/data/
+**/storage/
+data/
+storage/
+*.log
+*.sqlite
+
+# --- Python Cache & Builds ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+.cfg
+.manifest
+.spec
+
+# --- Node & Frontend Builds ---
+node_modules/
+/frontend/dist
+/frontend/build
+.eslintcache
+.stylelintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- System & OS Files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# --- IDE & Editor Settings ---
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo

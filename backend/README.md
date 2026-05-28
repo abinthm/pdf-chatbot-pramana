@@ -1,4 +1,110 @@
-# PDF Chatbot Backend (FastAPI + Supabase + Vision OCR + Gemini)
+# PDF Chatbot Backend
+
+## Phase 1 Production Overhaul
+
+The backend has been moved into a clean architecture layout under `app/`.
+Postgres is now the relational/vector system of record through SQLAlchemy,
+`pgvector`, and Alembic migrations. Supabase is currently retained as object
+storage behind an adapter so it can be replaced later without touching the API
+or business services.
+
+Run local Postgres and Redis:
+```bash
+docker compose up -d postgres redis
+```
+
+Install dependencies:
+```bash
+pip install -r requirements.txt
+```
+
+Apply migrations:
+```bash
+alembic upgrade head
+```
+
+Optional: create an API key for an organization:
+```bash
+python -m app.cli.create_api_key --org-name "Acme" --org-slug acme --key-name "dev"
+```
+
+Use the printed key on protected API calls:
+```bash
+curl -H "X-API-Key: <printed-key>" http://localhost:8000/pdfs/
+```
+
+For local development, `AUTH_REQUIRED=false` allows requests without
+`X-API-Key`; they are scoped to the `local-dev` organization. Set
+`AUTH_REQUIRED=true` before exposing the service.
+
+Run the API:
+```bash
+uvicorn main:app --reload --port 8000
+```
+
+Run the PDF processing worker in a second terminal:
+```bash
+python -m app.worker
+```
+
+Current compatibility routes:
+- `POST /upload_pdf/`
+- `GET /pdfs/`
+- `GET /pdfs/{pdf_id}`
+- `POST /pdfs/{pdf_id}/retry`
+- `POST /pdfs/{pdf_id}/reindex`
+- `POST /ask/`
+- `GET /health`
+
+Upload behavior changed in Phase 2: `POST /upload_pdf/` now stores the
+original PDF, creates a database record, enqueues OCR/embedding work, and
+returns immediately with `status="queued"` plus `job_id`. Poll
+`GET /pdfs/{pdf_id}` until `status="ready"` before calling `/ask/`.
+
+Phase 3 adds tenant scoping and operational guardrails:
+- `X-API-Key` authentication mapped to organizations.
+- All document APIs are scoped to the caller organization.
+- `X-Request-ID` is returned on responses and included in structured logs.
+- Basic per-minute rate limiting is enabled through `RATE_LIMIT_PER_MINUTE`.
+
+Phase 4 adds ingestion hardening:
+- Pass `Idempotency-Key` on `POST /upload_pdf/` to make repeated upload attempts return the same document instead of creating duplicates.
+- Processing jobs use RQ retry policy plus database attempt tracking.
+- Failed jobs move to `failed` or `retry_exhausted` with `error_message`.
+- Retry a recoverable failed document with `POST /pdfs/{pdf_id}/retry`.
+- Storage uploads use retry logic and upsert for worker-generated assets so reprocessing is safe.
+
+Retrieval Engine 2.0 adds:
+- `pdf_chunks` as the primary retrieval table.
+- Semantic-ish paragraph chunking with overlap.
+- Chunk embeddings plus Postgres full-text search.
+- Hybrid vector/keyword retrieval with lightweight reranking.
+- Source/citation metadata in `/ask/` responses.
+- Legacy page retrieval fallback for older documents without chunks.
+
+Document Intelligence 2.0 adds:
+- `pdf_blocks` as a structured layer between raw OCR pages and retrieval chunks.
+- Baseline OCR structure detection for headings, paragraphs, list items, and table-like blocks.
+- Section paths preserved into chunks and citations.
+- Table-like blocks are kept intact during chunking where possible.
+- Extraction provider contracts so Docling, Unstructured, LlamaParse, or cloud Document AI can be added as adapters.
+
+Reindex an older ready document into chunk retrieval:
+```bash
+curl -X POST http://localhost:8000/pdfs/<pdf_id>/reindex \
+  -H "X-API-Key: <key>"
+```
+
+Run a small retrieval evaluation:
+```bash
+python -m app.cli.evaluate_retrieval evals/example_retrieval_eval.json --org-slug local-dev
+```
+
+See `ARCHITECTURE.md` for the phase plan.
+
+---
+
+# Legacy Notes (FastAPI + Supabase Storage + Vision OCR + Gemini)
 
 Backend service that ingests PDFs, OCRs pages via Google Cloud Vision, builds semantic embeddings with SentenceTransformers, stores assets and vectors in Supabase, and answers questions using RAG with Google Gemini.
 

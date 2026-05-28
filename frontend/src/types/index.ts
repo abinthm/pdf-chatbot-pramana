@@ -3,6 +3,8 @@ export interface PDF {
   name: string;
   uploadDate: string;
   size?: number;
+  totalPages?: number;
+  status?: string;
 }
 
 export interface ChatMessage {

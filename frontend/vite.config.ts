@@ -11,7 +11,7 @@ export default defineConfig({
     proxy: {
       // Use a relative base URL in the app ("/api") and proxy it to your backend
       '/api': {
-        target: process.env.VITE_PROXY_TARGET || 'https://2f77c2869e20.ngrok-free.app',
+        target: process.env.VITE_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,
         secure: true,
         headers: {
@@ -19,6 +19,11 @@ export default defineConfig({
           'ngrok-skip-browser-warning': 'true',
         },
         rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+      '/static': {
+        target: process.env.VITE_PROXY_TARGET || 'http://localhost:8000',
+        changeOrigin: true,
+        secure: true,
       },
     },
   },

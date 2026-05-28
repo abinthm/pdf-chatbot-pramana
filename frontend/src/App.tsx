@@ -32,6 +32,23 @@ function App() {
     loadPDFs();
   }, []);
 
+  // Poll PDFs status in real-time if any document is in 'processing' or 'pending' state
+  useEffect(() => {
+    const hasProcessing = pdfs.some(pdf => pdf.status === 'processing' || pdf.status === 'pending');
+    if (!hasProcessing) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const fetchedPdfs = await api.getPDFs();
+        setPdfs(fetchedPdfs);
+      } catch (err) {
+        console.error('Error polling PDFs:', err);
+      }
+    }, 2500); // Poll every 2.5 seconds
+
+    return () => clearInterval(interval);
+  }, [pdfs]);
+
   const loadPDFs = async () => {
     try {
       setIsLoading(true);
@@ -62,8 +79,14 @@ function App() {
   };
 
   const handleUploadComplete = (pdf: PDF) => {
-    setPdfs(prev => [...prev, pdf]);
-    setSelectedPdf(pdf);
+    setPdfs(prev => {
+      // If the pdf is already in the list, update it, otherwise append
+      const exists = prev.some(p => p.id === pdf.id);
+      if (exists) {
+        return prev.map(p => p.id === pdf.id ? pdf : p);
+      }
+      return [...prev, pdf];
+    });
   };
 
   const handleChatClick = (pdf: PDF) => {
